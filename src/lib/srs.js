@@ -322,13 +322,15 @@ export function classifyReviewPools(vocab, now = Date.now()) {
       pools.new.push(card);
       continue;
     }
-    if (hasRecentWrong(card, instant) || hasHighErrorRate(card, instant)) {
-      pools.weak.push(card);
-      continue;
-    }
+    // A card already reviewed comes back only when its schedule says so.
+    // Weak cards are a priority among due cards, not a daily repeat: a miss
+    // already shortens the interval, so a recent mistake returns tomorrow
+    // without also taking a slot every day for a week.
     const nextReview = nextReviewOf(card);
     const due = !nextReview || !Date.parse(nextReview) || localDateKey(nextReview) <= today;
-    if (due) pools.due.push(card);
+    if (!due) continue;
+    if (hasRecentWrong(card, instant) || hasHighErrorRate(card, instant)) pools.weak.push(card);
+    else pools.due.push(card);
   }
   const byDailyTieBreak = (a, b) => dailyTieBreak(a, today) - dailyTieBreak(b, today);
   pools.new.sort(byDailyTieBreak);

@@ -309,3 +309,26 @@ test("a same-day miss is not undone by a correct retry", () => {
   assert.equal(card.intervalDays, 1);
   assert.equal(card.wrongCount, 1);
 });
+
+test("a recent mistake that is not due yet does not take a slot from unreviewed words", () => {
+  const now = date(10);
+  const reviewedToday = makeCard("missed-today", {
+    reviewCount: 2, wrongCount: 1,
+    last_reviewed_date: now.toISOString(),
+    next_review_date: date(11).toISOString(),
+    review_history: [{ date: now.toISOString(), result: "wrong" }],
+  });
+  const dueWeak = makeCard("missed-earlier", {
+    reviewCount: 2, wrongCount: 1,
+    last_reviewed_date: date(8).toISOString(),
+    next_review_date: date(9).toISOString(),
+    review_history: [{ date: date(8).toISOString(), result: "wrong" }],
+  });
+  const fresh = Array.from({ length: 5 }, (_, i) => makeCard(`fresh-${i}`));
+  const pools = classifyReviewPools([reviewedToday, dueWeak, ...fresh], now);
+  assert.deepEqual(pools.weak.map((card) => card.id), ["missed-earlier"]);
+  assert.equal(pools.due.some((card) => card.id === "missed-today"), false);
+  const queue = buildDailyQueue([reviewedToday, dueWeak, ...fresh], now, 6);
+  assert.equal(queue.ids.includes("missed-today"), false);
+  assert.equal(queue.newCount, 5);
+});
