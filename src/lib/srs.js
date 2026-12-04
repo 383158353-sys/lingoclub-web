@@ -322,13 +322,15 @@ export function classifyReviewPools(vocab, now = Date.now()) {
       pools.new.push(card);
       continue;
     }
-    if (hasRecentWrong(card, instant) || hasHighErrorRate(card, instant)) {
-      pools.weak.push(card);
-      continue;
-    }
+    // A card already reviewed comes back only when its schedule says so.
+    // Weak cards are a priority among due cards, not a daily repeat: a miss
+    // already shortens the interval, so a recent mistake returns tomorrow
+    // without also taking a slot every day for a week.
     const nextReview = nextReviewOf(card);
     const due = !nextReview || !Date.parse(nextReview) || localDateKey(nextReview) <= today;
-    if (due) pools.due.push(card);
+    if (!due) continue;
+    if (hasRecentWrong(card, instant) || hasHighErrorRate(card, instant)) pools.weak.push(card);
+    else pools.due.push(card);
   }
   const byDailyTieBreak = (a, b) => dailyTieBreak(a, today) - dailyTieBreak(b, today);
   pools.new.sort(byDailyTieBreak);
@@ -389,6 +391,7 @@ export function masterVocabulary(card = {}, reviewedAt = new Date()) {
     interval_days: intervalDays,
     review_status: "mastered",
     mastery_level: "mastered",
+    interval_base_date: null,
   };
 }
 
@@ -406,6 +409,7 @@ export function unmasterVocabulary(card = {}, reviewedAt = new Date()) {
     next_review_at: iso,
     next_review_date: iso,
     next_review: iso,
+    interval_base_date: null,
   };
 }
 
@@ -434,11 +438,20 @@ export function scheduleStage(card, correct, reviewedAt = new Date()) {
   const oldReviewCount = reviewCountOf(card);
   const oldCorrectCount = correctCountOf(card);
   const oldWrongCount = wrongCountOf(card);
-  const previousInterval = Number(card?.intervalDays ?? card?.interval_days ?? 0);
+  const storedInterval = Number(card?.intervalDays ?? card?.interval_days ?? 0);
+  // A daily session asks the same card up to three times (r1/r2/r3). Every
+  // answer is recorded, but the interval moves at most one step per day:
+  // later answers on the same day are scheduled from the interval the card
+  // had before its first answer that day.
+  const today = localDateKey(at);
+  const sameDayBase = card?.interval_base_date === today && Number.isFinite(Number(card?.interval_base_days));
+  const previousInterval = sameDayBase ? Number(card.interval_base_days) : storedInterval;
   // Each submitted answer is a persisted review event, including answers in
   // different question modes on the same day. Keep the prior due date for the
   // log separately; the vocabulary summary always reflects the latest answer.
-  const intervalDays = nextIntervalDays(previousInterval, Boolean(correct));
+  // Any miss that day wins over a later correct retry of the same card.
+  const missedToday = !correct || (sameDayBase && Boolean(card?.interval_day_missed));
+  const intervalDays = nextIntervalDays(previousInterval, !missedToday);
   const nextReviewAt = new Date(at.getTime() + intervalDays * 86400000).toISOString();
   const reviewCount = oldReviewCount + 1;
   const correctCount = oldCorrectCount + (correct ? 1 : 0);
@@ -470,6 +483,9 @@ export function scheduleStage(card, correct, reviewedAt = new Date()) {
     mastery_level: mastery,
     last_reviewed_at: iso,
     next_review_at: nextReviewAt,
+    interval_base_date: today,
+    interval_base_days: previousInterval,
+    interval_day_missed: missedToday,
   };
 }
 
@@ -522,8 +538,13 @@ export function resolveDailyReviewPlan(vocab, session, now = Date.now(), goal = 
   const completedIds = sameDay ? [...new Set(previousCompleted)] : [];
   const previouslyFinished = new Set(previousCompleted);
   const byId = new Map(vocab.filter(isReviewableCard).map((card) => [card.id, card]));
-  const savedPending = [...new Set([...(previous?.ids || []), ...(previous?.carryIds || [])])]
-    .filter((id) => byId.has(id) && !previouslyFinished.has(id));
+  // Unfinished cards stay in the plan only for the same day. On a new day the
+  // plan is rebuilt from each card's schedule, so due cards still return while
+  // cards a partial review already pushed into the future do not.
+  const savedPending = sameDay
+    ? [...new Set([...(previous?.ids || []), ...(previous?.carryIds || [])])]
+      .filter((id) => byId.has(id) && !previouslyFinished.has(id))
+    : [];
   const openSlots = Math.max(0, goal - completedIds.length);
   const pendingIds = savedPending.slice(0, openSlots);
   const excluded = new Set([...completedIds, ...savedPending]);

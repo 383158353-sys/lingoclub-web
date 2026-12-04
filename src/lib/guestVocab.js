@@ -39,7 +39,8 @@ export const guestVocab = {
   },
   async create(payload) {
     const arr = read();
-    const entry = { id: uid(), created_date: new Date().toISOString(), ...payload };
+    const now = new Date().toISOString();
+    const entry = { id: uid(), created_date: now, updated_date: now, ...payload };
     arr.push(entry);
     write(arr);
     return entry;
@@ -47,7 +48,7 @@ export const guestVocab = {
   async bulkCreate(payloads) {
     const arr = read();
     const now = new Date().toISOString();
-    const entries = payloads.map((p) => ({ id: uid(), created_date: now, ...p }));
+    const entries = payloads.map((p) => ({ id: uid(), created_date: now, updated_date: now, ...p }));
     write([...arr, ...entries]);
     return entries;
   },
@@ -55,7 +56,9 @@ export const guestVocab = {
     const arr = read();
     const i = arr.findIndex((x) => x.id === id);
     if (i < 0) throw new Error("not found");
-    arr[i] = { ...arr[i], ...fields };
+    // updated_date lets cloud merges keep the newest edit (e.g. review progress)
+    // instead of letting a stale device overwrite it.
+    arr[i] = { ...arr[i], ...fields, updated_date: new Date().toISOString() };
     write(arr);
     return arr[i];
   },

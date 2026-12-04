@@ -299,7 +299,9 @@ async function performSyncUserState(userId, { legacyState = null, remoteRow } = 
   });
   if (writeError) throw writeError;
   if (!saved?.data) throw new Error("user_state 保存后未返回数据");
-  await restoreLocalState(merged);
+  // Words saved or reviewed while the request was in flight must survive the
+  // restore, so merge the current browser state over what was uploaded.
+  await restoreLocalState(mergeState(await collectLocalState(), merged));
   return { data: saved.data, written: true };
 }
 

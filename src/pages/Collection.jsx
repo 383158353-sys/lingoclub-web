@@ -4,7 +4,7 @@ import { vocabRepository } from "@/lib/vocabRepository";
 import { useToast } from "@/components/ui/use-toast";
 import Flashcard from "@/components/study/Flashcard";
 import { scheduleStage, resolveDailyReviewPlan, dailyQueueSnapshot, restoreDailyQueue, localDateKey, STAGE_LABELS, stageOf, clampDailyReviewGoal, DAILY_REVIEW_GOAL, isMasteredCard, isReviewableCard, selectCollectionReviewCards } from "@/lib/srs";
-import { loadSession, saveSession, isResumable, canResumeSession, deleteCardFromSession } from "@/lib/reviewSession";
+import { loadSession, saveSession, canResumeSession, deleteCardFromSession } from "@/lib/reviewSession";
 import { BookMarked, Brain, ArrowRight, RotateCw, AlertTriangle } from "lucide-react";
 import { appendReviewLog, loadReviewLogs } from "@/lib/reviewLogs";
 import { classifyMistakeTiers, classifyReviewPools, normalizeVocabularyProgress } from "@/lib/srs";
@@ -194,7 +194,7 @@ export default function Collection() {
   const reviewableVocab = useMemo(() => vocab.filter(isReviewableCard), [vocab]);
   const distractorIndexKey = reviewDistractorPoolKey(vocab);
   const distractorIndex = useMemo(() => createReviewDistractorIndex(vocab), [distractorIndexKey]);
-  const resumable = isResumable(savedSession, vocabIds);
+  const resumable = canResumeSession(savedSession, vocabIds, "resume");
   const resumableDaily = canResumeSession(savedSession, vocabIds, "daily");
   const resumableOther = resumable && (savedSession?.reviewMode || "daily") !== "daily";
 
@@ -206,7 +206,7 @@ export default function Collection() {
   useEffect(() => {
     if (loading || !reviewableVocab.length || savedSession?.dailyQueue?.date === todayISO()) return;
     const dailyQueue = dailyQueueSnapshot(dailyQ);
-    const next = saveSession(isResumable(savedSession, vocabIds)
+    const next = saveSession(canResumeSession(savedSession, vocabIds, "resume")
       ? { ...savedSession, date: todayISO(), dailyQueue, completedIds: [] }
       : { date: todayISO(), dailyQueue, completedIds: [] });
     if (next) setSavedSession(next);
