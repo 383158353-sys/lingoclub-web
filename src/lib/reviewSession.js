@@ -2,6 +2,7 @@
 // 用户退出后再次进入「开始复习」时自动恢复到上次中断的位置。
 import { advanceReviewQuestion } from "./reviewFlow.js";
 import { notifyLocalStateChanged, scopedStorageKey } from "./userStorage.js";
+import { localDateKey } from "./srs.js";
 
 const KEY = "lingoclub_review_session_v1";
 
@@ -34,8 +35,17 @@ export function isResumable(session, vocabIds) {
   return session.queue.every((id) => idSet.has(id));
 }
 
-export function canResumeSession(session, vocabIds, mode) {
-  if (!isResumable(session, vocabIds)) return false;
+// The daily plan belongs to one calendar day. Yesterday's unfinished daily
+// session must not come back: today's plan is rebuilt from each word's review
+// schedule. Other review modes (mistakes, a film, all words) still resume.
+export function isStaleDailySession(session, now = Date.now()) {
+  if (!session || (session.reviewMode || "daily") !== "daily") return false;
+  const day = session.date || session.dailyQueue?.date;
+  return Boolean(day) && day !== localDateKey(now);
+}
+
+export function canResumeSession(session, vocabIds, mode, now = Date.now()) {
+  if (!isResumable(session, vocabIds) || isStaleDailySession(session, now)) return false;
   return mode === "resume" || (session.reviewMode || "daily") === mode;
 }
 

@@ -268,19 +268,44 @@ test("a finished batch with 18 completed cards still offers 22 of a 40-card goal
   assert.equal(plan.carryIds.length, 17);
 });
 
-test("unfinished daily cards carry past midnight, including cards rescheduled by a partial review", () => {
+test("a new day rebuilds the daily plan from each card's schedule instead of carrying yesterday's queue", () => {
   const cards = [
     makeCard("finished"),
-    makeCard("unfinished", { review_count: 2, last_reviewed_at: date(10).toISOString(), next_review_at: date(20).toISOString() }),
+    makeCard("unfinished", { review_count: 2, last_reviewed_at: date(10).toISOString(), next_review_date: date(20).toISOString() }),
     makeCard("overflow"),
     makeCard("fresh"),
   ];
   const previous = { date: localDateKey(date(10)), ids: ["finished", "unfinished"], completedIds: ["finished"], carryIds: ["overflow"] };
-  const plan = resolveDailyReviewPlan(cards, { dailyQueue: previous }, date(11), 1);
+  const plan = resolveDailyReviewPlan(cards, { dailyQueue: previous }, date(11), 3);
   assert.deepEqual(plan.completedIds, []);
-  assert.deepEqual(plan.queue.map((card) => card.id), ["unfinished"]);
-  assert.deepEqual(plan.carryIds, ["overflow"]);
-  const snapshot = dailyQueueSnapshot({ ...plan, completedIds: ["unfinished"] });
-  const tomorrow = resolveDailyReviewPlan(cards, { dailyQueue: snapshot }, date(12), 1);
-  assert.deepEqual(tomorrow.queue.map((card) => card.id), ["overflow"]);
+  assert.deepEqual(plan.carryIds, []);
+  const ids = plan.queue.map((card) => card.id);
+  assert.equal(ids.includes("unfinished"), false);
+  assert.deepEqual([...ids].sort(), ["finished", "fresh", "overflow"]);
+});
+
+test("unfinished cards stay in the plan for the rest of the same day", () => {
+  const cards = [makeCard("a"), makeCard("b"), makeCard("c")];
+  const previous = { date: localDateKey(date(10)), ids: ["a", "b"], completedIds: ["a"], carryIds: ["c"] };
+  const plan = resolveDailyReviewPlan(cards, { dailyQueue: previous }, date(10), 2);
+  assert.deepEqual(plan.queue.map((card) => card.id), ["b"]);
+  assert.deepEqual(plan.carryIds, ["c"]);
+});
+
+test("three correct answers in one session move the interval only one step", () => {
+  let card = makeCard("session");
+  for (const hour of [0, 1, 2]) card = { ...card, ...scheduleStage(card, true, new Date(date(10).getTime() + hour * 3600000)) };
+  assert.equal(card.intervalDays, 1);
+  assert.equal(card.reviewCount, 3);
+  const nextDay = { ...card, ...scheduleStage(card, true, date(11)) };
+  assert.equal(nextDay.intervalDays, 3);
+});
+
+test("a same-day miss is not undone by a correct retry", () => {
+  let card = makeCard("miss", { reviewCount: 3, correctCount: 3, intervalDays: 7 });
+  card = { ...card, ...scheduleStage(card, false, date(10)) };
+  assert.equal(card.intervalDays, 1);
+  card = { ...card, ...scheduleStage(card, true, new Date(date(10).getTime() + 3600000)) };
+  assert.equal(card.intervalDays, 1);
+  assert.equal(card.wrongCount, 1);
 });

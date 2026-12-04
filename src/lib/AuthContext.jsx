@@ -28,6 +28,7 @@ function toAppUser(value) {
 // supabase.auth.getSession() can hang on slow/blocked mobile networks in China (token refresh
 // against supabase.co). Never let it hold the whole app behind the auth spinner.
 const SESSION_TIMEOUT_MS = 5000;
+const PULL_INTERVAL_MS = 30000;
 function getSessionWithTimeout(ms = SESSION_TIMEOUT_MS) {
   return Promise.race([
     supabase.auth.getSession(),
@@ -148,15 +149,27 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user || !supabase || !initializingRef.current.has(user.id)) return undefined;
     let timer;
-    const sync = () => {
-      if (syncingRef.current) return;
-      clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        syncingRef.current = true;
+    let pendingPush = false;
+    let pendingPull = false;
+    let lastPulledAt = Date.now();
+    const run = async () => {
+      syncingRef.current = true;
+      while (pendingPush || pendingPull) {
+        const push = pendingPush;
+        const pulled = pendingPull;
+        pendingPush = false;
+        pendingPull = false;
         setCloudSyncStatus((current) => ({ ...current, status: navigator.onLine ? "syncing" : "offline", lastError: null }));
         try {
           await initializingRef.current.get(user.id);
-          await syncUserState(user.id);
+          // A push reads the cloud row, merges it and writes back, so it also
+          // pulls. A pull alone (app returned to foreground) stays read-only.
+          if (push) await syncUserState(user.id);
+          else await hydrateUserState(user.id);
+          lastPulledAt = Date.now();
+          // Only a foreground pull refreshes open pages; pushes come from this
+          // device's own edits, which the pages already show.
+          if (pulled) window.dispatchEvent(new CustomEvent("lingoclub:cloud-state-hydrated", { detail: { userId: user.id } }));
           const lastSyncedAt = new Date().toISOString();
           localStorage.setItem(`lingoclub:last-synced:${user.id}`, lastSyncedAt);
           const detail = { status: "synced", lastSyncedAt, lastError: null };
@@ -169,15 +182,39 @@ export function AuthProvider({ children }) {
           setCloudSyncStatus((current) => ({ ...current, ...detail }));
           window.dispatchEvent(new CustomEvent("lingoclub:cloud-sync-status", { detail }));
         }
-        syncingRef.current = false;
-      }, 500);
+      }
+      syncingRef.current = false;
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      // Changes made while a sync is running are queued, not dropped: the
+      // running loop picks them up when the current request finishes.
+      if (syncingRef.current) return;
+      timer = window.setTimeout(run, 500);
+    };
+    const sync = () => {
+      pendingPush = true;
+      schedule();
+    };
+    // Mobile browsers and home-screen apps stay open for days. Pull the cloud
+    // copy whenever the page comes back so words saved on another device show up.
+    const pull = () => {
+      if (document.visibilityState === "hidden" || Date.now() - lastPulledAt < PULL_INTERVAL_MS) return;
+      pendingPull = true;
+      schedule();
     };
     window.addEventListener("lingoclub:local-state-changed", sync);
     window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", pull);
+    window.addEventListener("pageshow", pull);
+    window.addEventListener("focus", pull);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("lingoclub:local-state-changed", sync);
       window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", pull);
+      window.removeEventListener("pageshow", pull);
+      window.removeEventListener("focus", pull);
     };
   }, [user]);
 

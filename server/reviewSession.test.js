@@ -28,12 +28,21 @@ test("unfinished review sessions remain resumable across dates", () => {
   assert.equal(isResumable(session({ queue: ["a", "missing"], idx: 0 }), ["a"]), false);
 });
 
+test("yesterday's unfinished daily session does not come back on a new day", () => {
+  const yesterday = "2026-01-04";
+  const staleDaily = session({ date: yesterday, dailyQueue: { date: yesterday, ids: ["a", "b", "c"], completedIds: [] } });
+  assert.equal(canResumeSession(staleDaily, ["a", "b", "c"], "daily", now), false);
+  assert.equal(canResumeSession(staleDaily, ["a", "b", "c"], "resume", now), false);
+  const staleMistakes = session({ date: yesterday, reviewMode: "mistakes" });
+  assert.equal(canResumeSession(staleMistakes, ["a", "b", "c"], "mistakes", now), true);
+});
+
 test("daily review resumes only the active daily session", () => {
   const allContent = session({ reviewMode: "all" });
-  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "daily"), false);
-  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "all"), true);
-  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "resume"), true);
-  assert.equal(canResumeSession(session(), ["a", "b", "c"], "daily"), true);
+  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "daily", now), false);
+  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "all", now), true);
+  assert.equal(canResumeSession(allContent, ["a", "b", "c"], "resume", now), true);
+  assert.equal(canResumeSession(session(), ["a", "b", "c"], "daily", now), true);
 
   const expandedQueue = Array.from({ length: 45 }, (_, index) => `word-${index}`);
   assert.equal(canResumeSession(session({
@@ -41,7 +50,7 @@ test("daily review resumes only the active daily session", () => {
     queue: expandedQueue,
     originalQueue: expandedQueue,
     dailyQueue: { date: today, goal: 40 },
-  }), expandedQueue, "daily"), true);
+  }), expandedQueue, "daily", now), true);
 });
 
 test("increased daily goals append only the newly added cards after the existing plan", () => {
