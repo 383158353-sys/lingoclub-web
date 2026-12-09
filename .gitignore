@@ -40,3 +40,6 @@ base44/.app.jsonc
 .tmp-*
 supabase/.temp/
 .vercel
+
+# 本地 npm 缓存（不入库）
+.npm-cache-codex/
