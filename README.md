@@ -1,5 +1,10 @@
 # LingoClub
 
+> - **用途**：Lingo Club 英语学习网站（视频字幕精读、生词与复习）。
+> - **分层**：软件（全部仓库分工见 personal-hub 的项目总览）
+> - **关联**：部署在 Vercel；状态在 personal-hub 项目总览登记。
+> - **更新方式**：在分支上改，PR 合并到 main；协作规则见 [AGENTS.md](AGENTS.md)。
+
 LingoClub is a Vite/React learning app with Vercel API routes, Supabase authentication and cloud state, local media support, and review scheduling.
 
 ## Run locally
