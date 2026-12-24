@@ -552,12 +552,12 @@ export default function Collection() {
     const totalReviews = vocab.reduce((s, c) => s + (c.review_count || 0), 0);
     const errorRate = totalReviews ? Math.round((totalErrors / totalReviews) * 100) : 0;
     return (
-      <div className="mx-auto flex min-h-[100dvh] max-w-7xl flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:px-5 md:min-h-0 md:px-8 md:pb-20 md:pt-28">
+      <div className="mx-auto flex min-h-[100dvh] max-w-7xl flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-5 md:min-h-0 md:px-8 md:pb-20 md:pt-28">
         <ReviewHeader reviewed={reviewed} total={originalQueue.length} phase={phase} stage={stageOf(activeCard)} errorRate={errorRate} reviewMode={reviewMode} onExit={() => { saveReviewCheckpoint(false); setTab("list"); }} />
         {reviewMode === "daily" && sessionMeta && (sessionMeta.newCount > 0 || sessionMeta.reviewCount > 0) && (
           <p className="mt-2 text-[11px] text-muted-foreground/70">今日计划 {sessionMeta.totalCount} 条 · 复习 {sessionMeta.reviewCount} · 未复习 {sessionMeta.newCount}{sessionMeta.deferred > 0 ? ` · 顺延 ${sessionMeta.deferred} 至明日` : ""}</p>
         )}
-        <div className="mt-10">
+        <div className="mt-4 md:mt-10">
           <Flashcard
             key={`${reviewSessionId}:${phase}:${idx}:${queue[idx]}`}
             mode={phase}
