@@ -5,18 +5,17 @@ import { handleXmasGift } from "./xmasGift.js";
 const env = { VITE_SUPABASE_URL: "https://ref.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service-key" };
 const photo = { src: "data:image/jpeg;base64,AAAA", cap: "海边" };
 
-function fakeDb() {
+function fakeDb({ bucket = true } = {}) {
   const rows = new Map();
   const calls = [];
+  let hasBucket = bucket;
   const fetchImpl = async (url, opt = {}) => {
     calls.push({ url, opt });
-    if (opt.method === "POST") {
-      const b = JSON.parse(opt.body);
-      rows.set(b.id, b.data);
-      return { ok: true, status: 201 };
-    }
-    const id = new URL(url).searchParams.get("id").slice(3);
-    return { ok: true, status: 200, json: async () => (rows.has(id) ? [{ data: rows.get(id) }] : []) };
+    if (url.endsWith("/storage/v1/bucket")) { hasBucket = true; return { ok: true, status: 200 }; }
+    const id = url.split("/").pop().replace(".json", "");
+    if (!hasBucket) return { ok: false, status: 400, text: async () => '{"error":"Bucket not found"}' };
+    if (opt.method === "POST") { rows.set(id, JSON.parse(opt.body)); return { ok: true, status: 200 }; }
+    return rows.has(id) ? { ok: true, status: 200, json: async () => rows.get(id) } : { ok: false, status: 400 };
   };
   return { rows, calls, fetchImpl };
 }
@@ -44,4 +43,16 @@ test("unknown id is a 404 without querying", async () => {
 
 test("missing storage config is a 503", async () => {
   await assert.rejects(handleXmasGift({ action: "load", id: "abcdefghij" }, {}, fakeDb().fetchImpl), { status: 503 });
+});
+
+test("creates the private bucket on first save", async () => {
+  const db = fakeDb({ bucket: false });
+  const { id } = await handleXmasGift({ action: "save", gift: { to: "a", msg: "b", photos: [photo] } }, env, db.fetchImpl);
+  const create = db.calls.find((c) => c.url.endsWith("/bucket"));
+  assert.equal(JSON.parse(create.opt.body).public, false);
+  assert.equal((await handleXmasGift({ action: "load", id }, env, db.fetchImpl)).gift.to, "a");
+});
+
+test("missing gift is a 404", async () => {
+  await assert.rejects(handleXmasGift({ action: "load", id: "abcdefghij" }, env, fakeDb().fetchImpl), { status: 404 });
 });
