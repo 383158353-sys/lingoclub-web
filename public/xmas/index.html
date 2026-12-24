@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>有一棵树，为你亮着 ✦</title>
+<link rel="stylesheet" href="/xmas/fonts/fonts.css">
+<style>
+:root{--ink:#efe7dc;--sub:rgba(239,231,220,.55);--line:rgba(239,231,220,.18);--acc:#e8c9a0;--sheet:rgba(22,18,16,.72);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+body.day{--ink:#2a2420;--sub:rgba(42,36,32,.5);--line:rgba(42,36,32,.14);--acc:#b0895a;--sheet:rgba(250,247,243,.8)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#15110f;color:var(--ink);font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none}
+body.day{background:#f3eee8}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC",serif}
+.en{font-family:"Cormorant Garamond","Didot",Georgia,serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{-webkit-user-select:text;user-select:text}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.fade{transition:opacity .9s ease}
+.gone{opacity:0;pointer-events:none}
+
+/* 顶部 */
+#top{position:fixed;top:calc(var(--st) + 22px);left:0;right:0;text-align:center;pointer-events:none;z-index:5}
+#top .k{font-size:11px;letter-spacing:7px;color:var(--sub)}
+#top .t{margin-top:8px;font-size:21px;letter-spacing:6px;font-weight:400}
+#music{position:fixed;top:calc(var(--st) + 18px);right:16px;z-index:9;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--sub)}
+#music.on{color:var(--acc);border-color:var(--acc)}
+
+/* 布置面板 */
+#deco{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:18px 22px calc(18px + var(--sb));background:var(--sheet);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.opt{display:flex;align-items:center;justify-content:space-between;padding:9px 0}
+.opt>span{font-size:12px;letter-spacing:3px;color:var(--sub);width:48px;flex:none}
+.sws{display:flex;gap:12px;flex:1;justify-content:flex-end}
+.sw{width:28px;height:28px;border-radius:50%;position:relative;border:1px solid var(--line)}
+.sw.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--acc)}
+.sw i{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.stepper{display:flex;align-items:center;gap:22px}
+.stepper b{font-weight:400;font-size:24px;min-width:26px;text-align:center}
+.stepper button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);font-size:16px;color:var(--sub)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.foot .pg{font-size:12px;letter-spacing:3px;color:var(--sub)}
+.next{display:flex;align-items:center;gap:14px;font-size:15px;letter-spacing:5px}
+.next i{display:inline-block;width:42px;height:1px;background:var(--acc)}
+
+/* 写信 */
+#write{position:fixed;inset:0;z-index:7;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--sheet);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);padding:calc(var(--st) + 70px) 28px calc(40px + var(--sb))}
+#write h2{font-weight:400;font-size:22px;letter-spacing:6px;text-align:center}
+#write .k{text-align:center;font-size:11px;letter-spacing:7px;color:var(--sub);margin-bottom:10px}
+.fl{margin-top:26px}
+.fl label{display:block;font-size:11px;letter-spacing:3px;color:var(--sub);margin-bottom:8px}
+.fl input,.fl textarea{width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;font-size:17px;padding:8px 0;outline:none;resize:none}
+.fl textarea{height:110px;line-height:1.9}
+.fl input:focus,.fl textarea:focus{border-color:var(--acc)}
+.two{display:flex;gap:24px}.two .fl{flex:1}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.slot{aspect-ratio:.82;background:#fcfbf8;padding:6% 6% 22%;box-shadow:0 6px 16px rgba(0,0,0,.18);position:relative;cursor:pointer}
+.slot div{width:100%;height:100%;background:#ece8e2 center/cover;display:grid;place-items:center;color:#b5aca2;font-size:22px}
+.slot input{display:none}
+.slot:nth-child(3n+1){transform:rotate(-2deg)}.slot:nth-child(3n+2){transform:rotate(1.5deg)}.slot:nth-child(3n){transform:rotate(-1deg)}
+.err{color:#e58a7a;font-size:13px;text-align:center;margin-top:16px;min-height:18px}
+
+/* 完成 */
+#done{position:fixed;left:0;right:0;bottom:0;z-index:7;padding:24px 28px calc(28px + var(--sb));background:var(--sheet);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);text-align:center}
+#done h3{font-weight:400;font-size:20px;letter-spacing:6px}
+#done p{font-size:12px;color:var(--sub);letter-spacing:2px;margin-top:8px}
+.link{margin-top:16px;font-size:12px;line-height:1.6;word-break:break-all;color:var(--sub);border:1px solid var(--line);padding:10px 12px;text-align:left;-webkit-user-select:all;user-select:all}
+.row{display:flex;gap:12px;margin-top:16px}
+.btn{flex:1;height:46px;border:1px solid var(--line);font-size:14px;letter-spacing:4px}
+.btn.solid{background:var(--ink);color:#15110f;border-color:var(--ink)}
+body.day .btn.solid{color:#f3eee8}
+
+/* 收礼：开场 */
+#intro{position:fixed;inset:0;z-index:20;background:#0c0a09;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#efe7dc}
+#intro .k{font-size:11px;letter-spacing:8px;color:rgba(239,231,220,.5)}
+#intro .to{margin-top:18px;font-size:30px;letter-spacing:8px}
+#intro .l{margin-top:34px;font-size:16px;line-height:2.2;letter-spacing:5px;color:rgba(239,231,220,.85)}
+#intro .go{margin-top:70px;font-size:12px;letter-spacing:6px;color:#e8c9a0;display:flex;flex-direction:column;align-items:center;gap:16px}
+#intro .go i{width:1px;height:46px;background:linear-gradient(#e8c9a0,transparent);animation:drip 2.2s ease-in-out infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.reveal{opacity:0;transform:translateY(8px);transition:opacity 1.4s ease,transform 1.4s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* 收礼：底部 */
+#recv{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 28px calc(26px + var(--sb))}
+#recv .hint{text-align:center;font-size:11px;letter-spacing:4px;color:var(--sub);margin-bottom:14px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#recv .acts{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:16px;font-size:14px;letter-spacing:4px}
+#recv .acts button{display:flex;align-items:center;gap:10px}
+#recv .acts i{display:inline-block;width:30px;height:1px;background:var(--acc)}
+
+/* 看照片 */
+#viewer{position:fixed;inset:0;z-index:15;background:rgba(10,8,7,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:pan-y}
+#viewer .pol{position:relative;width:76vw;max-width:340px;background:#fcfbf8;padding:5% 5% 18%;box-shadow:0 30px 60px rgba(0,0,0,.5);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+#vImg{aspect-ratio:1;background:#ddd center/cover}
+#viewer .cap{position:absolute;left:0;right:0;bottom:0;height:18%;display:flex;align-items:center;justify-content:center;color:#6b5f58;font-size:16px;letter-spacing:2px;position:relative}
+#viewer .n{margin-top:28px;font-size:11px;letter-spacing:5px;color:rgba(239,231,220,.6)}
+
+/* 信 */
+#letter{position:fixed;inset:0;z-index:16;background:rgba(10,8,7,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:28px}
+#letter .paper{width:100%;max-width:360px;background:#fbf8f3;color:#2a2420;padding:40px 30px 34px;border-radius:2px;box-shadow:0 30px 70px rgba(0,0,0,.45);position:relative}
+#letter .paper::before{content:"";position:absolute;inset:10px;border:1px solid rgba(176,137,90,.35);pointer-events:none}
+#letter .k{font-size:11px;letter-spacing:7px;color:#b0895a;text-align:center}
+#letter .to{margin-top:14px;text-align:center;font-size:22px;letter-spacing:6px}
+#letter .msg{margin-top:26px;font-size:16px;line-height:2.1;letter-spacing:1px;white-space:pre-wrap;word-break:break-word;min-height:5em}
+#letter .from{margin-top:22px;text-align:right;font-size:16px;color:#8a6a4a;font-style:italic}
+#letter .row .btn{border-color:rgba(42,36,32,.18);color:#2a2420}
+#letter .row .btn.solid{background:#2a2420;color:#fbf8f3}
+
+#poster{position:fixed;inset:0;z-index:30;background:rgba(10,8,7,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) 26px calc(24px + var(--sb))}
+#poster img{max-width:100%;max-height:74vh;box-shadow:0 20px 60px rgba(0,0,0,.6);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+#poster p{margin:16px 0 12px;font-size:12px;letter-spacing:3px;color:rgba(239,231,220,.7)}
+#poster button{font-size:13px;letter-spacing:4px;color:rgba(239,231,220,.7);border:1px solid rgba(239,231,220,.25);padding:10px 30px}
+#toast{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:99;background:rgba(0,0,0,.78);color:#fff;font-size:13px;padding:10px 16px;letter-spacing:1px;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#loading{position:fixed;inset:0;z-index:50;background:#0c0a09;display:grid;place-items:center;font-size:11px;letter-spacing:8px;color:rgba(239,231,220,.5);transition:opacity .8s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"><div class="k en">MERRY CHRISTMAS</div><div class="t serif" id="topT">为 TA 布置一棵树</div></div>
+<button id="music" class="en" aria-label="音乐">♪</button>
+
+<!-- 送礼：布置 -->
+<div id="deco" class="hidden">
+  <div class="opt"><span>树叶</span><div class="sws" data-k="leaf"></div></div>
+  <div class="opt"><span>饰品</span><div class="sws" data-k="orn"></div></div>
+  <div class="opt"><span>灯光</span><div class="sws" data-k="light"></div></div>
+  <div class="opt"><span>背景</span><div class="sws" data-k="bg"></div></div>
+  <div class="opt"><span>照片</span><div class="stepper"><button id="pm">−</button><b class="en" id="pn">6</b><button id="pp">＋</button></div></div>
+  <div class="foot"><span class="pg en">1 / 3</span><button class="next serif" id="toWrite">下一步<i></i></button></div>
+</div>
+
+<!-- 送礼：写信 -->
+<div id="write" class="hidden">
+  <div class="k en">A LETTER</div><h2 class="serif">写一封信</h2>
+  <div class="two"><div class="fl"><label>送给</label><input id="wTo" maxlength="10" placeholder="TA 的名字" class="serif"></div><div class="fl"><label>来自</label><input id="wFrom" maxlength="10" placeholder="你的名字" class="serif"></div></div>
+  <div class="fl"><label>想说的话</label><textarea id="wMsg" maxlength="160" class="serif" placeholder="今年最想谢谢你的一件事……"></textarea></div>
+  <div class="fl"><label id="wPhLabel">照片 · 6 张（点一下上传，会挂在树上）</label><div class="grid" id="wGrid"></div></div>
+  <div class="err" id="wErr"></div>
+  <div class="foot"><button class="pg serif" id="wBack" style="letter-spacing:3px">返回</button><button class="next serif" id="wDone">包好礼物<i></i></button></div>
+</div>
+
+<!-- 送礼：完成 -->
+<div id="done" class="hidden">
+  <h3 class="serif">礼物包好了</h3><p>把链接私发给 TA，打开就能看到这棵树</p>
+  <div class="link" id="dLink"></div>
+  <div class="row"><button class="btn serif" id="dPreview">先看看</button><button class="btn solid serif" id="dCopy">复制链接</button></div>
+</div>
+
+<!-- 收礼 -->
+<div id="intro" class="hidden">
+  <div class="k en reveal">FOR YOU</div>
+  <div class="to serif reveal" id="iTo"></div>
+  <div class="l serif reveal" id="iL">有一棵树<br>为你亮了一整晚</div>
+  <button class="go serif reveal" id="iGo"><i></i>轻触，点亮它</button>
+</div>
+<div id="recv" class="hidden">
+  <div class="hint">拖动旋转 · 双指缩放 · 点一张照片</div>
+  <div class="acts serif"><button id="rLetter"><i></i>读信</button><button id="rPoster">存成贺卡<i></i></button></div>
+</div>
+<div id="viewer" class="hidden"><div class="pol" id="vPol"><div id="vImg"></div></div><div class="n en" id="vN"></div></div>
+<div id="letter" class="hidden"><div class="paper">
+  <div class="k en">DEAR</div><div class="to serif" id="lTo"></div>
+  <div class="msg serif" id="lMsg"></div><div class="from en" id="lFrom"></div>
+  <div class="row"><button class="btn serif" id="lBack">回送一棵</button><button class="btn solid serif" id="lClose">好</button></div>
+</div></div>
+<div id="poster" class="hidden"><img id="pImg" alt="贺卡"><p>长按图片保存，或发给朋友</p><button id="pClose">关闭</button></div>
+<div id="toast"></div>
+<div id="loading" class="en">LOADING</div>
+<script src="/xmas/qrcode.js" defer></script>
+<script type="module" src="/xmas/app.js"></script>
+</body>
+</html>
